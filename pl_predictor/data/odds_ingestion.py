@@ -25,7 +25,7 @@ class OddsDataIngestion:
         self.rate_limit_delay = 1  # 1 second between requests
         
         if not self.api_key:
-            raise ValueError("ODDS_API_KEY not found in environment variables")
+            logger.warning("ODDS_API_KEY not set - odds ingestion endpoints will fail until configured")
     
     def get_sports(self) -> List[Dict]:
         """Get list of available sports from the API."""

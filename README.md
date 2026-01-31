@@ -1,96 +1,106 @@
 # Premier League Predictor
 
-A comprehensive machine learning system for predicting Premier League match outcomes using both traditional ML models and odds-based predictions.
+Predict Premier League match outcomes using odds-based and ML predictions.
 
 ## Features
 
-- **Odds-Based Baseline Model**: Real-time predictions using bookmaker odds from The Odds API
-- **Machine Learning Models**: XGBoost, Logistic Regression, and Neural Networks
-- **Live Data Integration**: Automatic fixture and match data ingestion
-- **Web Interface**: Modern React/Next.js frontend with real-time predictions
-- **API**: FastAPI backend with comprehensive endpoints
-- **Testing**: Comprehensive test suite with pytest
+- **Odds-Based Predictions**: Bookmaker odds from [The Odds API](https://the-odds-api.com)
+- **ML Predictions**: Form-based heuristic or trained XGBoost model from fixture features
+- **Data Ingestion**: Teams, fixtures, and features from [Football-Data.org](https://www.football-data.org)
+- **Web UI**: Next.js frontend with real-time predictions
+- **API**: FastAPI backend with async refresh and odds ingest
+- **Docker**: Full stack (API, UI, Postgres, scheduler)
+- **Background Scheduler**: Periodic data refresh and odds ingestion
 
 ## Quick Start
 
-### Prerequisites
+### Option A: Docker (recommended)
 
-- Docker and Docker Compose
-- Python 3.11+
-- Node.js 18+
-
-### Environment Setup
-
-1. Copy the environment template:
 ```bash
 cp env.example .env
-```
+# Add FOOTBALL_DATA_API_KEY and ODDS_API_KEY to .env
 
-2. Add your API keys to `.env`:
-```bash
-FOOTBALL_DATA_API_KEY=your_key_here
-ODDS_API_KEY=your_key_here
-```
-
-### Running with Docker
-
-```bash
-# Start all services
 docker compose up -d
-
-# View logs
-docker compose logs -f api
+# API: http://localhost:8000
+# UI:  http://localhost:3000
 ```
 
-### Manual Setup
+### Option B: Manual
+
+**Prerequisites:** Python 3.11+, Node.js 18+
 
 ```bash
-# Install Python dependencies
+cp env.example .env
+# Add API keys to .env
+
 pip install -r requirements.txt
+cd ui && npm install && cd ..
 
-# Install Node dependencies
-cd ui && npm install
+# Terminal 1
+./scripts/run_api.sh
 
-# Run database migrations
-alembic upgrade head
-
-# Start services
-python -m uvicorn api.main_new:app --reload
+# Terminal 2
 cd ui && npm run dev
 ```
 
+Open [http://localhost:3000](http://localhost:3000).
+
+### Load Data
+
+1. **Refresh** – Fetches teams, fixtures, and features (runs in background; poll `/refresh/status`)
+2. **Ingest Odds** – Fetches odds from The Odds API (runs in background; poll `/odds/ingest/status`)
+3. Switch between **Odds-Based** and **ML Models** to view predictions
+
 ## API Endpoints
 
-- `GET /predictions` - Get predictions (default: odds-based)
-- `POST /odds/ingest` - Ingest latest odds data
-- `GET /odds/predictions` - Get odds-based predictions only
-- `GET /predictions?model_type=ml` - Get ML model predictions
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/predictions?model_type=odds` | GET | Odds-based predictions |
+| `/predictions?model_type=ml` | GET | ML predictions (trained or form-based fallback) |
+| `/refresh` | POST | Start data refresh (async) |
+| `/refresh/status` | GET | Poll refresh job status |
+| `/odds/ingest` | POST | Start odds ingest (async) |
+| `/odds/ingest/status` | GET | Poll odds ingest status |
+| `/models/train` | POST | Train ML model and persist to `models/` |
+| `/config/check` | GET | Check API key configuration |
+| `/health` | GET | Health check |
+
+## Database
+
+- **SQLite** (default): No setup. DB file: `pl_predictor.db`
+- **Postgres**: Set `DATABASE_URL` in `.env` and run `docker compose up -d postgres`
+
+If you hit schema errors, remove `pl_predictor.db` and restart the API.
+
+## ML Model Training
+
+1. Run **Refresh** to populate fixtures and features.
+2. Train via API: `POST /models/train`
+3. Or via CLI: `python scripts/train_enhanced_model.py`
+
+The trained model is saved to `models/pl_predictor_ml.joblib` and used for ML predictions.
+
+## Background Scheduler (Docker)
+
+The scheduler container runs data refresh every 6 hours and odds ingest every 2 hours.
+
+## Project Structure
+
+```
+pl-predictor/
+├── api/              # FastAPI app
+├── pl_predictor/     # Core (database, data, models, training, scheduler)
+├── scripts/          # run_api.sh, train_enhanced_model.py
+├── ui/               # Next.js frontend
+└── tests/
+```
 
 ## Testing
 
 ```bash
-# Run all tests
-pytest
-
-# Run odds integration tests
-pytest tests/test_odds_integration.py -v
+pytest tests/ -v
 ```
-
-## Architecture
-
-- **Backend**: FastAPI with SQLAlchemy ORM
-- **Frontend**: Next.js with TypeScript and Tailwind CSS
-- **Database**: PostgreSQL with Alembic migrations
-- **ML**: MLflow for model tracking
-- **Deployment**: Docker containers
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Add tests for new functionality
-4. Submit a pull request
 
 ## License
 
-MIT License - see LICENSE file for details
+MIT

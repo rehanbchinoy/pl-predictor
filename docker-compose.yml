@@ -25,41 +25,22 @@ services:
       - "8000:8000"
     environment:
       - DATABASE_URL=postgresql://pl_user:pl_password@postgres:5432/pl_predictor
-      - MLFLOW_TRACKING_URI=http://mlflow:5000
       - FOOTBALL_DATA_API_KEY=${FOOTBALL_DATA_API_KEY}
       - ODDS_API_KEY=${ODDS_API_KEY}
     depends_on:
       postgres:
         condition: service_healthy
-      mlflow:
-        condition: service_started
-    volumes:
-      - ./data:/app/data
-      - ./models:/app/models
 
   ui:
     build:
-      context: .
-      dockerfile: ui/Dockerfile
+      context: ./ui
+      dockerfile: Dockerfile
     ports:
       - "3000:3000"
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - API_PROXY_TARGET=http://api:8000
     depends_on:
       - api
-
-  mlflow:
-    image: python:3.11-slim
-    command: sh -c "pip install mlflow psycopg2-binary && mlflow server --backend-store-uri postgresql://pl_user:pl_password@postgres:5432/pl_predictor --default-artifact-root /mlflow/artifacts --host 0.0.0.0 --port 5000"
-    ports:
-      - "5001:5000"
-    environment:
-      - MLFLOW_BACKEND_STORE_URI=postgresql://pl_user:pl_password@postgres:5432/pl_predictor
-    volumes:
-      - mlflow_data:/mlflow
-    depends_on:
-      postgres:
-        condition: service_healthy
 
   scheduler:
     build:
@@ -68,18 +49,13 @@ services:
     command: python -m pl_predictor.scheduler
     environment:
       - DATABASE_URL=postgresql://pl_user:pl_password@postgres:5432/pl_predictor
-      - MLFLOW_TRACKING_URI=http://mlflow:5000
       - FOOTBALL_DATA_API_KEY=${FOOTBALL_DATA_API_KEY}
       - ODDS_API_KEY=${ODDS_API_KEY}
     depends_on:
       postgres:
         condition: service_healthy
-      mlflow:
+      api:
         condition: service_started
-    volumes:
-      - ./data:/app/data
-      - ./models:/app/models
 
 volumes:
   postgres_data:
-  mlflow_data:

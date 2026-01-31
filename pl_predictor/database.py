@@ -1,6 +1,19 @@
 """Database models for Premier League Predictor."""
 
-from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, ForeignKey, JSONB, Text
+from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, ForeignKey, JSON, Text
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+try:
+    from .config import settings
+    _database_url = settings.database_url
+except ImportError:
+    _database_url = "sqlite:///./pl_predictor.db"
+
+# SQLite needs check_same_thread=False for FastAPI
+_connect_args = {"check_same_thread": False} if _database_url.startswith("sqlite") else {}
+engine = create_engine(_database_url, connect_args=_connect_args)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
 from datetime import datetime
@@ -21,6 +34,7 @@ class Team(Base):
     venue = Column(String(100), nullable=True)
     website = Column(String(200), nullable=True)
     colors = Column(String(100), nullable=True)  # Team colors
+    coords = Column(JSON, nullable=True)  # Flexible storage: position, points, market_value, etc.
     last_updated = Column(DateTime, default=datetime.utcnow)
     created_at = Column(DateTime, default=datetime.utcnow)
     
@@ -83,11 +97,13 @@ class Feature(Base):
     """Feature data for machine learning models."""
     __tablename__ = "features"
     
-    feature_id = Column(Integer, primary_key=True)
+    feature_id = Column(Integer, primary_key=True, autoincrement=True)
     fixture_id = Column(Integer, ForeignKey("fixtures.fixture_id"), nullable=False)
-    feature_name = Column(String(100), nullable=False)
-    feature_value = Column(Float, nullable=False)
+    feature_name = Column(String(100), nullable=True)  # Legacy normalized format
+    feature_value = Column(Float, nullable=True)
     feature_category = Column(String(50), nullable=True)  # e.g., "team_stats", "form", "elo"
+    feature_json = Column(JSON, nullable=True)  # Full feature dict for ML models
+    version = Column(String(20), nullable=True)
     calculated_at = Column(DateTime, default=datetime.utcnow)
     
     # Relationships
@@ -106,7 +122,7 @@ class Prediction(Base):
     p_away = Column(Float, nullable=False)
     confidence = Column(Float, nullable=True)
     predicted_outcome = Column(String(20), nullable=True)  # "home_win", "draw", "away_win"
-    prediction_metadata = Column(JSONB, nullable=True)  # Additional model-specific data
+    prediction_metadata = Column(JSON, nullable=True)  # Additional model-specific data
     created_at = Column(DateTime, default=datetime.utcnow)
     
     # Relationships
@@ -132,9 +148,9 @@ class Odds(Base):
     bookmaker_id = Column(String(50), ForeignKey("bookmakers.bookmaker_id"), nullable=False)
     sport_key = Column(String(50), nullable=False)  # e.g., "soccer_epl"
     commence_time = Column(DateTime, nullable=False)
-    h2h_odds = Column(JSONB)  # Head-to-head odds data
-    spreads_odds = Column(JSONB)  # Spread betting odds
-    totals_odds = Column(JSONB)  # Over/under odds
+    h2h_odds = Column(JSON)  # Head-to-head odds data
+    spreads_odds = Column(JSON)  # Spread betting odds
+    totals_odds = Column(JSON)  # Over/under odds
     p_home_odds = Column(Float)  # Calculated home win probability
     p_draw_odds = Column(Float)  # Calculated draw probability
     p_away_odds = Column(Float)  # Calculated away win probability
@@ -155,9 +171,9 @@ class Model(Base):
     model_version = Column(String(20), nullable=False, default="v1")
     is_active = Column(Boolean, default=True)
     training_date = Column(DateTime, default=datetime.utcnow)
-    performance_metrics = Column(JSONB, nullable=True)
-    model_parameters = Column(JSONB, nullable=True)
-    feature_importance = Column(JSONB, nullable=True)
+    performance_metrics = Column(JSON, nullable=True)
+    model_parameters = Column(JSON, nullable=True)
+    feature_importance = Column(JSON, nullable=True)
     training_data_size = Column(Integer, nullable=True)
     validation_accuracy = Column(Float, nullable=True)
     validation_log_loss = Column(Float, nullable=True)

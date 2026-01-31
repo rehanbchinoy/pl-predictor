@@ -208,9 +208,15 @@ class RichDataIngestion:
                 existing_fixture.referee = match_data.get('referee', '')
             else:
                 # Create new fixture
-                # Use season from match_data if available, otherwise default to current season
-                season = match_data.get('season', '2024-25')
-                
+                # Football Data API v4 returns season as dict {startDate, endDate, ...}
+                season_data = match_data.get('season', {})
+                if isinstance(season_data, dict) and season_data.get('startDate'):
+                    start_year = int(season_data['startDate'][:4])
+                    end_year = int(season_data.get('endDate', '')[:4]) if season_data.get('endDate') else start_year + 1
+                    season = f"{start_year}/{str(end_year)[-2:]}"
+                else:
+                    season = str(season_data) if season_data else '2024-25'
+
                 fixture = Fixture(
                     fixture_id=fixture_id,
                     season=season,

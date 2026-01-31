@@ -175,7 +175,7 @@ class DatabaseService:
         """Check if the data is fresh enough."""
         # Check if we have recent fixtures
         recent_fixture = db.query(Fixture).filter(
-            Fixture.updated_at > datetime.utcnow() - timedelta(hours=max_age_hours)
+            Fixture.last_updated > datetime.utcnow() - timedelta(hours=max_age_hours)
         ).first()
         
         return recent_fixture is not None
