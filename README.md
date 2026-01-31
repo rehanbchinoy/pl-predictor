@@ -95,6 +95,10 @@ pl-predictor/
 └── tests/
 ```
 
+## Deployment
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for step-by-step Render deployment (API + UI + Postgres).
+
 ## Testing
 
 ```bash
